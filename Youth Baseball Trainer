@@ -1,0 +1,369 @@
+npx create-expo-app baseball-ai-trainer
+cd baseball-ai-trainer
+npm install @tensorflow/tfjs
+npm install @tensorflow-models/pose-detection
+npm install expo-camera
+npm install react-native-svg
+npm install victory-native
+npm install firebase
+npm install @react-navigation/native
+npm install @react-navigation/native-stack
+baseball-ai-trainer
+
+App.js
+
+/screens
+HomeScreen.js
+PitchingLab.js
+BattingLab.js
+SimulationScreen.js
+AnalyticsScreen.js
+ProfileScreen.js
+
+/components
+StrikeZone.js
+SwingPathOverlay.js
+VelocityDisplay.js
+
+/ai
+poseDetection.js
+pitchAnalyzer.js
+swingAnalyzer.js
+ballPhysics.js
+
+/services
+firebase.js
+dataService.js
+
+/styles
+theme.js
+export default {
+
+primary:"#0A2342",
+accent:"#C8102E",
+grass:"#2E8B57",
+dirt:"#8B5A2B",
+background:"#0f172a",
+
+text:"#ffffff"
+
+}
+import React from "react"
+import { NavigationContainer } from "@react-navigation/native"
+import { createNativeStackNavigator } from "@react-navigation/native-stack"
+
+import HomeScreen from "./screens/HomeScreen"
+import PitchingLab from "./screens/PitchingLab"
+import BattingLab from "./screens/BattingLab"
+import SimulationScreen from "./screens/SimulationScreen"
+import AnalyticsScreen from "./screens/AnalyticsScreen"
+import ProfileScreen from "./screens/ProfileScreen"
+
+const Stack = createNativeStackNavigator()
+
+export default function App(){
+
+return(
+
+<NavigationContainer>
+
+<Stack.Navigator screenOptions={{headerShown:false}}>
+
+<Stack.Screen name="Home" component={HomeScreen}/>
+<Stack.Screen name="Pitching" component={PitchingLab}/>
+<Stack.Screen name="Batting" component={BattingLab}/>
+<Stack.Screen name="Simulation" component={SimulationScreen}/>
+<Stack.Screen name="Analytics" component={AnalyticsScreen}/>
+<Stack.Screen name="Profile" component={ProfileScreen}/>
+
+</Stack.Navigator>
+
+</NavigationContainer>
+
+)
+
+}
+import React from "react"
+import {View,Text,TouchableOpacity,StyleSheet} from "react-native"
+import theme from "../styles/theme"
+
+export default function HomeScreen({navigation}){
+
+return(
+
+<View style={styles.container}>
+
+<Text style={styles.title}>⚾ AI Baseball Trainer</Text>
+
+<TouchableOpacity style={styles.button}
+onPress={()=>navigation.navigate("Pitching")}>
+<Text style={styles.text}>Pitching Lab</Text>
+</TouchableOpacity>
+
+<TouchableOpacity style={styles.button}
+onPress={()=>navigation.navigate("Batting")}>
+<Text style={styles.text}>Batting Lab</Text>
+</TouchableOpacity>
+
+<TouchableOpacity style={styles.button}
+onPress={()=>navigation.navigate("Simulation")}>
+<Text style={styles.text}>Game Simulator</Text>
+</TouchableOpacity>
+
+<TouchableOpacity style={styles.button}
+onPress={()=>navigation.navigate("Analytics")}>
+<Text style={styles.text}>Analytics</Text>
+</TouchableOpacity>
+
+</View>
+
+)
+
+}
+
+const styles = StyleSheet.create({
+
+container:{
+flex:1,
+backgroundColor:theme.background,
+alignItems:"center",
+justifyContent:"center"
+},
+
+title:{
+color:"white",
+fontSize:32,
+marginBottom:40
+},
+
+button:{
+backgroundColor:theme.accent,
+padding:20,
+margin:10,
+width:250,
+borderRadius:10
+},
+
+text:{
+color:"white",
+fontSize:18,
+textAlign:"center"
+}
+
+})
+export function estimatePitchVelocity(distancePixels,timeSeconds){
+
+const feetPerPixel = 0.02
+
+const distanceFeet = distancePixels * feetPerPixel
+
+const velocityFPS = distanceFeet / timeSeconds
+
+const mph = velocityFPS * 0.681818
+
+return Math.round(mph)
+
+}
+export function analyzeSwing(points){
+
+let totalAngle = 0
+
+for(let i=1;i<points.length;i++){
+
+const dx = points[i].x - points[i-1].x
+const dy = points[i].y - points[i-1].y
+
+const angle = Math.atan2(dy,dx)
+
+totalAngle += angle
+
+}
+
+return{
+
+swingPath:totalAngle,
+efficiency:Math.abs(totalAngle)/points.length
+
+}
+
+}
+export function estimateDistance(exitVelocity,launchAngle){
+
+const gravity = 32.174
+
+const velocity = exitVelocity * 1.46667
+
+const angle = launchAngle * Math.PI/180
+
+const distance = (velocity**2 * Math.sin(2*angle))/gravity
+
+return Math.round(distance)
+
+}
+import React from "react"
+import {View,StyleSheet} from "react-native"
+
+export default function StrikeZone(){
+
+return(
+
+<View style={styles.zone}/>
+
+)
+
+}
+
+const styles = StyleSheet.create({
+
+zone:{
+position:"absolute",
+width:150,
+height:200,
+borderWidth:3,
+borderColor:"red",
+top:200,
+alignSelf:"center"
+}
+
+})
+import React,{useState} from "react"
+import {View,Text} from "react-native"
+import {Camera} from "expo-camera"
+import StrikeZone from "../components/StrikeZone"
+import {estimatePitchVelocity} from "../ai/pitchAnalyzer"
+
+export default function PitchingLab(){
+
+const [velocity,setVelocity] = useState(0)
+
+function simulatePitch(){
+
+const speed = estimatePitchVelocity(420,0.12)
+
+setVelocity(speed)
+
+}
+
+return(
+
+<View style={{flex:1}}>
+
+<Camera style={{flex:1}}/>
+
+<StrikeZone/>
+
+<Text style={{
+position:"absolute",
+bottom:80,
+alignSelf:"center",
+color:"white",
+fontSize:28
+}}>
+Pitch Speed: {velocity} MPH
+</Text>
+
+</View>
+
+)
+
+}
+import React,{useState} from "react"
+import {View,Text} from "react-native"
+import {Camera} from "expo-camera"
+import {estimateDistance} from "../ai/ballPhysics"
+
+export default function BattingLab(){
+
+const [distance,setDistance] = useState(0)
+
+function simulateHit(){
+
+const d = estimateDistance(70,25)
+
+setDistance(d)
+
+}
+
+return(
+
+<View style={{flex:1}}>
+
+<Camera style={{flex:1}}/>
+
+<Text style={{
+position:"absolute",
+bottom:80,
+alignSelf:"center",
+color:"white",
+fontSize:28
+}}>
+Distance: {distance} ft
+</Text>
+
+</View>
+
+)
+
+}
+import React from "react"
+import {View,Text} from "react-native"
+import {VictoryChart,VictoryLine} from "victory-native"
+
+export default function AnalyticsScreen(){
+
+const data=[
+{x:1,y:45},
+{x:2,y:50},
+{x:3,y:53},
+{x:4,y:56}
+]
+
+return(
+
+<View style={{flex:1,backgroundColor:"#111"}}>
+
+<Text style={{color:"white",fontSize:24}}>
+Pitch Velocity Progress
+</Text>
+
+<VictoryChart>
+
+<VictoryLine data={data}/>
+
+</VictoryChart>
+
+</View>
+
+)
+
+}
+import React,{useState} from "react"
+import {View,TextInput,Button} from "react-native"
+
+export default function ProfileScreen(){
+
+const [name,setName] = useState("")
+const [age,setAge] = useState("")
+const [height,setHeight] = useState("")
+
+return(
+
+<View>
+
+<TextInput placeholder="Name" onChangeText={setName}/>
+<TextInput placeholder="Age" onChangeText={setAge}/>
+<TextInput placeholder="Height" onChangeText={setHeight}/>
+
+<Button title="Save Profile"/>
+
+</View>
+
+)
+
+}
+git init
+git add .
+git commit -m "Baseball AI Trainer"
+git branch -M main
+git remote add origin YOUR_REPO_URL
+git push -u origin main
